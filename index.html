@@ -133,17 +133,11 @@
 </main>
 
 <script>
-// ====== WORD LIST — edit freely ======
-const WORDS = [
-  "newt", "lapels", "mortar", "imperial", "mewling", "authority", "lemmings", "inanimate",
-  "appetizing", "self-sufficient", "tenuous", "procession", "hemisphere", "torrential",
-  "cuisine", "modish", "settee", "thrummed", "generosity", "unrelenting", "persistent",
-  "generator", "panoramic", "decisively", "frequency", "sentinels", "prospective", 
-  "conspicuous", "saxophone", "seminal", "reluctance", "sauntered", "influenza", "unconscious",
-  "embankment", "burnished", "wallowing", "arsonists", "dominion", "Doberman", "gauntlets",
-  "auditory", "blithely", "subscription", "preconception", "perpendicular", "canter",
-  "consulate", "propeller", "juniper"
-];
+// ====== WORD LIST ======
+// Words are loaded from words.txt (one word per line, in the same folder).
+// Blank lines and lines starting with # are ignored.
+const WORDS_FILE = "words.txt";
+let WORDS = [];
 // After this many wrong tries, a "Show me the spelling" button appears.
 const TRIES_BEFORE_REVEAL = 3;
 // =====================================
@@ -330,8 +324,30 @@ function finish() {
   say(`All done! You got ${score} out of ${WORDS.length} on the first try. Well done!`, 0.95);
 }
 
+// ---------- Load words ----------
+const startBtn = $("startBtn");
+startBtn.disabled = true;
+startBtn.textContent = "Loading words…";
+
+fetch(WORDS_FILE, { cache: "no-cache" })
+  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+  .then(text => {
+    WORDS = text.split(/\r?\n/)
+      .map(w => w.trim())
+      .filter(w => w && !w.startsWith("#"));
+    if (WORDS.length === 0) throw new Error("words.txt is empty");
+    startBtn.disabled = false;
+    startBtn.textContent = `Start (${WORDS.length} words)`;
+  })
+  .catch(err => {
+    startBtn.textContent = "Couldn't load words";
+    els.finalScore.textContent = "";
+    console.error("Could not load " + WORDS_FILE + ":", err);
+    alert("Could not load " + WORDS_FILE + ". Make sure it sits next to index.html.");
+  });
+
 // ---------- Wiring ----------
-$("startBtn").onclick = startGame;
+startBtn.onclick = startGame;
 $("testVoiceBtn").onclick = () => say("Spell the word: beautiful.");
 $("againBtn").onclick = startGame;
 $("repeatBtn").onclick = () => { say(current); els.input.focus(); };
