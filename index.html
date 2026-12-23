@@ -140,6 +140,9 @@ const WORDS_FILE = "words.txt";
 let WORDS = [];
 // After this many wrong tries, a "Show me the spelling" button appears.
 const TRIES_BEFORE_REVEAL = 3;
+// Speaking speed: 1 = normal, lower = slower.
+const WORD_SPEED = 0.65;   // normal reading of a word
+const SLOW_SPEED = 0.4;    // "Say it slowly" button
 // =====================================
 
 const $ = (id) => document.getElementById(id);
@@ -199,7 +202,7 @@ voiceSel.onchange = () => {
   say("beautiful");
 };
 
-function say(text, rate = 0.85) {
+function say(text, rate = WORD_SPEED) {
   if (!("speechSynthesis" in window)) return;
   if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
@@ -307,14 +310,14 @@ function check() {
     els.msg.className = "msg bad";
     if (wrongTries >= TRIES_BEFORE_REVEAL) els.revealBtn.classList.remove("hidden");
     playBad();
-    setTimeout(() => say("Oops, try again. " + current, 0.9), 700);
+    setTimeout(() => say("Oops, try again. " + current), 700);
     els.input.select();
   }
 }
 
 function reveal() {
   els.reveal.textContent = current.split("").join(" - ");
-  say(current + ". " + current.split("").join(", "), 0.75);
+  say(current + ". " + current.split("").join(", "));
   els.input.focus();
 }
 
@@ -351,7 +354,7 @@ startBtn.onclick = startGame;
 $("testVoiceBtn").onclick = () => say("Spell the word: beautiful.");
 $("againBtn").onclick = startGame;
 $("repeatBtn").onclick = () => { say(current); els.input.focus(); };
-$("slowBtn").onclick = () => { say(current, 0.5); els.input.focus(); };
+$("slowBtn").onclick = () => { say(current, SLOW_SPEED); els.input.focus(); };
 els.check.onclick = check;
 els.next.onclick = nextWord;
 els.revealBtn.onclick = reveal;
