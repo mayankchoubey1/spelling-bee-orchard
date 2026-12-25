@@ -66,6 +66,17 @@
   }
   .voice button { padding: 10px 14px; font-size: 1rem; }
 
+  .bees { display: flex; gap: 10px; margin: 0 0 18px; }
+  .bees button {
+    flex: 1 1 0; min-width: 0; padding: 14px 6px; font-size: 1.05rem;
+    background: #fff; border: 3px solid #ffe082;
+  }
+  .bees button span { display: block; font-size: 1.3rem; margin-bottom: 4px; white-space: nowrap; }
+  .bees button:hover:not(:disabled) { background: #fff3cd; }
+  .bees button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-dark); }
+  .level { color: var(--muted); margin: 0 0 14px; }
+  .level button { padding: 6px 12px; font-size: .95rem; margin-left: 8px; }
+
   /* ---- Phone ---- */
   @media (max-width: 520px) {
     body { align-items: flex-start; padding: 12px; min-height: 100dvh; }
@@ -89,15 +100,18 @@
   <p class="sub">Listen to the word, then type how it is spelled.</p>
 
   <section id="startScreen">
+    <div id="bees" class="bees" role="group" aria-label="Choose your bee"></div>
     <div class="voice">
       <label for="voiceSel">Voice</label>
       <select id="voiceSel"></select>
       <button id="testVoiceBtn" class="secondary">▶ Test</button>
     </div>
     <button id="startBtn" class="big">Start</button>
+    <p id="loadMsg" class="answer" role="status"></p>
   </section>
 
   <section id="gameScreen" class="hidden">
+    <p class="level"><span id="levelName"></span><button id="changeBtn" class="secondary">Change</button></p>
     <div class="stats">
       <div><b id="wordNum">0</b>Word</div>
       <div><b id="scoreNum">0</b>Correct</div>
@@ -128,15 +142,23 @@
   <section id="doneScreen" class="hidden">
     <p class="msg good">🎉 All done!</p>
     <p id="finalScore" class="answer"></p>
-    <button id="againBtn" class="big">Play again</button>
+    <div class="row">
+      <button id="againBtn">Play again</button>
+      <button id="otherBeeBtn" class="secondary">Choose another bee</button>
+    </div>
   </section>
 </main>
 
 <script>
-// ====== WORD LIST ======
-// Words are loaded from words.txt (one word per line, in the same folder).
+// ====== WORD LISTS ======
+// Each bee has its own file (one word per line, in the same folder as this page).
 // Blank lines and lines starting with # are ignored.
-const WORDS_FILE = "words.txt";
+const BEES = [
+  { id: "one",   name: "One Bee",   icon: "🐝",       file: "one-bee.txt" },
+  { id: "two",   name: "Two Bee",   icon: "🐝🐝",     file: "two-bee.txt" },
+  { id: "three", name: "Three Bee", icon: "🐝🐝🐝", file: "three-bee.txt" },
+];
+let bee = BEES[0];
 let WORDS = [];
 // After this many wrong tries, a "Show me the spelling" button appears.
 const TRIES_BEFORE_REVEAL = 3;
@@ -249,6 +271,7 @@ function startGame() {
   // Unlock sound on phones: the audio context must be created/resumed inside a tap.
   audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
   audioCtx.resume();
+  $("levelName").textContent = `${bee.icon} ${bee.name}`;
   queue = shuffle(WORDS);
   wordIndex = 0;
   score = 0;
@@ -299,7 +322,7 @@ function check() {
     els.check.disabled = true;
     els.revealBtn.classList.add("hidden");
     playGood();
-    setTimeout(() => say("Correct! Great job!", 1), 500);
+    setTimeout(() => say("Correct!", 1), 500);
     els.next.focus();
   } else {
     wrongTries++;
@@ -323,36 +346,63 @@ function reveal() {
 
 function finish() {
   show(els.done);
-  els.finalScore.textContent = `You spelled ${score} of ${WORDS.length} words right on the first try!`;
+  els.finalScore.textContent = `${bee.name}: you spelled ${score} of ${WORDS.length} words right on the first try!`;
   say(`All done! You got ${score} out of ${WORDS.length} on the first try. Well done!`, 0.95);
 }
 
-// ---------- Load words ----------
+// ---------- Choose a bee and load its words ----------
+const BEE_KEY = "spellingBeeLevel";
 const startBtn = $("startBtn");
-startBtn.disabled = true;
-startBtn.textContent = "Loading words…";
+const beeButtons = BEES.map(b => {
+  const btn = document.createElement("button");
+  btn.innerHTML = `<span aria-hidden="true">${b.icon}</span>${b.name}`;
+  btn.onclick = () => selectBee(b);
+  $("bees").append(btn);
+  return btn;
+});
 
-fetch(WORDS_FILE, { cache: "no-cache" })
-  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
-  .then(text => {
-    WORDS = text.split(/\r?\n/)
+async function selectBee(b) {
+  bee = b;
+  WORDS = [];
+  try { localStorage.setItem(BEE_KEY, b.id); } catch (e) { /* not available — fine */ }
+  beeButtons.forEach((btn, i) => btn.setAttribute("aria-pressed", BEES[i] === b));
+  startBtn.disabled = true;
+  startBtn.textContent = "Loading words…";
+  $("loadMsg").textContent = "";
+  try {
+    const r = await fetch(b.file, { cache: "no-cache" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const words = (await r.text()).split(/\r?\n/)
       .map(w => w.trim())
       .filter(w => w && !w.startsWith("#"));
-    if (WORDS.length === 0) throw new Error("words.txt is empty");
+    if (bee !== b) return;   // another bee was tapped while this one was loading
+    if (words.length === 0) throw new Error("no words in the file");
+    WORDS = words;
     startBtn.disabled = false;
-    startBtn.textContent = `Start (${WORDS.length} words)`;
-  })
-  .catch(err => {
+    startBtn.textContent = `Start (${words.length} words)`;
+  } catch (err) {
+    if (bee !== b) return;
+    console.error("Could not load " + b.file + ":", err);
     startBtn.textContent = "Couldn't load words";
-    els.finalScore.textContent = "";
-    console.error("Could not load " + WORDS_FILE + ":", err);
-    alert("Could not load " + WORDS_FILE + ". Make sure it sits next to index.html.");
-  });
+    $("loadMsg").textContent = `Check that ${b.file} is next to this page and has words in it.`;
+  }
+}
+
+function chooseBee() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  show(els.start);
+}
+
+let savedBee = null;
+try { savedBee = localStorage.getItem(BEE_KEY); } catch (e) { /* not available — fine */ }
+selectBee(BEES.find(b => b.id === savedBee) || BEES[0]);
 
 // ---------- Wiring ----------
 startBtn.onclick = startGame;
 $("testVoiceBtn").onclick = () => say("Spell the word: beautiful.");
 $("againBtn").onclick = startGame;
+$("otherBeeBtn").onclick = chooseBee;
+$("changeBtn").onclick = chooseBee;
 $("repeatBtn").onclick = () => { say(current); els.input.focus(); };
 $("slowBtn").onclick = () => { say(current, SLOW_SPEED); els.input.focus(); };
 els.check.onclick = check;
