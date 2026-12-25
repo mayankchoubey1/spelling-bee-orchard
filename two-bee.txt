@@ -53,7 +53,7 @@ Japanese
 chisel
 organism
 truant
-chimpanzess
+chimpanzees
 concentrate
 tiptoed
 wetlands
@@ -122,7 +122,7 @@ convertible
 initiation
 materialize
 hypothermia
-arthiritis
+arthritis
 pentathlete
 predecessor
 conscious
@@ -146,5 +146,5 @@ Senegal
 Polaroid
 arnica
 adrenaline
-romerrilo
+romerillo
 Aeolus
